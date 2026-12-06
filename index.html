@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>DigiTech Lab • Smart Lighting Hub</title>
   <link rel="manifest" href="manifest.json" />
-  <script src="[https://unpkg.com/mqtt/dist/mqtt.min.js](https://unpkg.com/mqtt/dist/mqtt.min.js)"></script>
-  <link href="[https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600;700&family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600;700&display=swap](https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600;700&family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600;700&display=swap)" rel="stylesheet">
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600;700&family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
     body {
@@ -523,6 +523,17 @@
       font-size: 13px;
       font-weight: 700;
     }
+    .quick-ping {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(125, 211, 252, 0.4);
+      color: #bae6fd;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: 'Poppins', 'Noto Sans Khmer', sans-serif;
+      cursor: pointer;
+    }
     .quick-remove {
       background: rgba(239, 68, 68, 0.14);
       border: 1px solid rgba(248, 113, 113, 0.35);
@@ -731,7 +742,7 @@
           <span class="badge">DIGITECH LAB</span>
           <div class="flag-3d-wrap" title="Cambodia / កម្ពុជា">
             <div class="flag-3d-cloth">
-              <svg class="flag-3d-svg" viewBox="0 0 186 120" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" aria-label="Cambodia 3D Flag">
+              <svg class="flag-3d-svg" viewBox="0 0 186 120" xmlns="http://www.w3.org/2000/svg" aria-label="Cambodia 3D Flag">
                 <defs>
                   <linearGradient id="khBlueHdr" x1="0%" y1="0%" x2="0%" y2="100%">
                     <stop offset="0%" stop-color="#183693"/>
@@ -900,6 +911,9 @@
         reconnecting: 'Reconnecting...',
         machineConnected: 'Machine Connected',
         machineDisconnected: 'Waiting for Signal',
+        pingMachine: '📡 Ping Machine',
+        pingSentMsg: (id) => `Sent STATUS check to digitech/${id}/cmd (waiting for /stat or /online reply)`,
+        pingOfflineMsg: (id) => `Cannot send check: MQTT broker is offline for ${id}`,
         allOn: 'All Lamps ON',
         allOff: 'All Lamps OFF',
         reportTitle: 'Startup Lamp Condition Report',
@@ -964,6 +978,9 @@
         reconnecting: 'កំពុងភ្ជាប់ឡើងវិញ...',
         machineConnected: 'ម៉ាស៊ីនតភ្ជាប់រួច',
         machineDisconnected: 'រង់ចាំសញ្ញាម៉ាស៊ីន',
+        pingMachine: '📡 ពិនិត្យម៉ាស៊ីន',
+        pingSentMsg: (id) => `បានផ្ញើ STATUS ទៅ digitech/${id}/cmd (កំពុងរង់ចាំការឆ្លើយតប)`,
+        pingOfflineMsg: (id) => `មិនអាចផ្ញើបាន៖ MQTT មិនទាន់ភ្ជាប់សម្រាប់ ${id}`,
         allOn: 'បើកភ្លើងទាំងអស់',
         allOff: 'បិទភ្លើងទាំងអស់',
         reportTitle: 'របាយការណ៍ស្ថានភាពអំពូលពេលចាប់ផ្តើម',
@@ -1061,6 +1078,18 @@
       const info = machineTelemetry.get(id);
       if (!info || info.explicitOffline) return false;
       return (Date.now() - info.lastSeen) <= MACHINE_ONLINE_TIMEOUT_MS;
+    }
+
+    function pingMachine(idx) {
+      const lamp = lamps[idx];
+      const tr = t();
+      if (!lamp || !lamp.id) return;
+      if (!mqttClient || !mqttClient.connected) {
+        showBanner(tr.pingOfflineMsg(lamp.id), 'warn');
+        return;
+      }
+      mqttClient.publish(`digitech/${lamp.id}/cmd`, 'STATUS');
+      showBanner(tr.pingSentMsg(lamp.id), 'ok');
     }
 
     function updateSingleMachineBadgeEl(el, id) {
@@ -1540,6 +1569,9 @@
       document.getElementById('newId').value = '';
       saveLamps(true);
       publishLampSchedule(newLamp);
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(`digitech/${newLamp.id}/cmd`, 'STATUS');
+      }
       showBanner(tr.lampAddedMsg(newLamp.name, newLamp.id), 'ok');
     }
 
@@ -1619,7 +1651,6 @@
       lamp.state = newState;
       if (mqttClient && mqttClient.connected) {
         mqttClient.publish(`digitech/${lamp.id}/cmd`, newState, { retain: true });
-        markMachineSeen(lamp.id);
       }
       if (currentCustomer) {
         localStorage.setItem(getStorageKey(), JSON.stringify(lamps));
@@ -1633,7 +1664,6 @@
         lamps[idx].state = newState;
         if (mqttClient && mqttClient.connected) {
           mqttClient.publish(`digitech/${lamps[idx].id}/cmd`, newState, { retain: true });
-          markMachineSeen(lamps[idx].id);
         }
       }
       if (currentCustomer) {
@@ -1669,6 +1699,7 @@
               <div class="lamp-badge-select">
                 <span>${safeName} (${safeId}) &bull; ${stateLabel}</span>
               </div>
+              <button type="button" class="quick-ping" onclick="pingMachine(${idx})">${tr.pingMachine}</button>
               <button type="button" class="quick-remove" onclick="removeLamp(${idx})">${tr.remove}</button>
               <div class="machine-conn-badge ${connected ? 'connected' : 'disconnected'}" id="machine-conn-${idx}">
                 <span class="conn-mini-dot"></span>
@@ -1680,7 +1711,7 @@
           </div>
 
           <div class="house-container" onclick="toggleLamp(${idx})">
-            <svg class="hud-svg" viewBox="0 0 500 400" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">
+            <svg class="hud-svg" viewBox="0 0 500 400" xmlns="http://www.w3.org/2000/svg">
               <defs>
                 <filter id="yellowGlow-${idx}" x="-20%" y="-20%" width="140%" height="140%">
                   <feGaussianBlur stdDeviation="12" result="blur" />
@@ -1816,6 +1847,7 @@
         mqttClient.subscribe(`digitech/${lamp.id}/stat`);
         mqttClient.subscribe(`digitech/${lamp.id}/lwt`);
         mqttClient.subscribe(`digitech/${lamp.id}/online`);
+        mqttClient.publish(`digitech/${lamp.id}/cmd`, 'STATUS');
       });
     }
 
@@ -1855,7 +1887,7 @@
     }
 
     function connectMQTT() {
-      mqttClient = mqtt.connect('wss://[broker.hivemq.com:8884/mqtt](https://broker.hivemq.com:8884/mqtt)', {
+      mqttClient = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', {
         clientId: 'dtl_hub_' + Math.random().toString(16).substr(2, 8),
         clean: true,
         reconnectPeriod: 3000
@@ -1890,7 +1922,7 @@
 
         const parts = topic.split('/');
         if (parts.length === 3 && parts[0] === 'digitech') {
-          const id = parts[1];
+          const id = parts[1].trim().toUpperCase();
           const kind = parts[2];
 
           if (kind === 'lwt' || kind === 'online') {
@@ -2018,7 +2050,7 @@
         }
         navigator.geolocation.getCurrentPosition(async (pos) => {
           try {
-            const r = await fetch(`[https://api.open-meteo.com/v1/forecast?latitude=$](https://api.open-meteo.com/v1/forecast?latitude=$){pos.coords.latitude}&longitude=${pos.coords.longitude}&current_weather=true`);
+            const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.coords.latitude}&longitude=${pos.coords.longitude}&current_weather=true`);
             const j = await r.json();
             if (j && j.current_weather && typeof j.current_weather.temperature === 'number') {
               currentWeatherText = `${j.current_weather.temperature}°C`;
