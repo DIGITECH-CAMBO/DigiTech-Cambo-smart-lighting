@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>DigiTech Lab • Smart Lighting Hub</title>
   <link rel="manifest" href="manifest.json" />
-  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600;700&family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="[https://unpkg.com/mqtt/dist/mqtt.min.js](https://unpkg.com/mqtt/dist/mqtt.min.js)"></script>
+  <link href="[https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600;700&family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600;700&display=swap](https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600;700&family=Orbitron:wght@500;700;900&family=Poppins:wght@300;400;600;700&display=swap)" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
     body {
@@ -731,7 +731,7 @@
           <span class="badge">DIGITECH LAB</span>
           <div class="flag-3d-wrap" title="Cambodia / កម្ពុជា">
             <div class="flag-3d-cloth">
-              <svg class="flag-3d-svg" viewBox="0 0 186 120" xmlns="http://www.w3.org/2000/svg" aria-label="Cambodia 3D Flag">
+              <svg class="flag-3d-svg" viewBox="0 0 186 120" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" aria-label="Cambodia 3D Flag">
                 <defs>
                   <linearGradient id="khBlueHdr" x1="0%" y1="0%" x2="0%" y2="100%">
                     <stop offset="0%" stop-color="#183693"/>
@@ -780,8 +780,8 @@
         <div class="sub" id="summaryText">Please log in or register a customer account</div>
       </div>
       <div class="header-right">
-        <a href="home.html" class="lang-btn" id="homeNavBtn" onclick="openHomePage(event)">🏠 Home</a>
-        <a href="map.html" class="lang-btn map-nav-btn" id="mapBtn" onclick="openMapPage(event)">🗺️ Map View</a>
+        <a href="home.html" class="lang-btn hidden" id="homeNavBtn" onclick="openHomePage(event)">🏠 Home</a>
+        <a href="map.html" class="lang-btn map-nav-btn hidden" id="mapBtn" onclick="openMapPage(event)">🗺️ Map View</a>
         <button type="button" class="lang-btn hidden" id="logoutBtn" onclick="logoutCustomer()">Logout</button>
         <button type="button" class="lang-btn" id="langBtn" onclick="toggleLanguage()">ភាសាខ្មែរ / EN</button>
         <div class="status-pill">
@@ -892,9 +892,9 @@
         logoutBtn: 'Logout',
         enterCustAlert: 'Please enter Customer ID and PIN',
         accExistsAlert: 'This Customer ID already exists. Switch to Login tab.',
-        accCreatedAlert: 'Account registered! You are now logged in.',
+        accCreatedAlert: 'Account registered! Opening Home...',
         wrongLoginAlert: 'Invalid Customer ID or PIN',
-        loginPromptSub: 'Please log in or register a customer account',
+        loginPromptSub: 'Please log in or register a customer account first',
         summary: (label, total, on) => `${label} • ${total} machine(s) • ${on} ON`,
         connected: 'Connected Online',
         reconnecting: 'Reconnecting...',
@@ -956,9 +956,9 @@
         logoutBtn: 'ចាកចេញ',
         enterCustAlert: 'សូមបញ្ចូលលេខកូដអតិថិជន និងលេខ PIN',
         accExistsAlert: 'លេខកូដអតិថិជននេះមានរួចហើយ។ សូមប្តូរទៅផ្ទាំង ចូលប្រើ។',
-        accCreatedAlert: 'បានចុះឈ្មោះគណនីរួចរាល់! អ្នកបានចូលប្រើហើយ។',
+        accCreatedAlert: 'បានចុះឈ្មោះគណនីរួចរាល់! កំពុងបើកទំព័រដើម...',
         wrongLoginAlert: 'លេខកូដអតិថិជន ឬលេខ PIN មិនត្រឹមត្រូវ',
-        loginPromptSub: 'សូមចូលប្រើ ឬចុះឈ្មោះគណនីអតិថិជន',
+        loginPromptSub: 'សូមចូលប្រើ ឬចុះឈ្មោះគណនីអតិថិជនជាមុនសិន',
         summary: (label, total, on) => `${label} • ${total} ម៉ាស៊ីន • បើក ${on}`,
         connected: 'បានភ្ជាប់អនឡាញ',
         reconnecting: 'កំពុងភ្ជាប់ឡើងវិញ...',
@@ -1020,18 +1020,27 @@
       return I18N[currentLang] || I18N.en;
     }
 
+    function goToHomeAfterAuth() {
+      if (!currentCustomer) return;
+      window.location.href = `home.html?cust=${encodeURIComponent(currentCustomer)}`;
+    }
+
     function openHomePage(event) {
       if (event) event.preventDefault();
-      const cust = (currentCustomer || localStorage.getItem(SESSION_KEY) || '').trim().toUpperCase();
-      window.location.href = cust ? `home.html?cust=${encodeURIComponent(cust)}` : 'home.html';
+      if (!currentCustomer) {
+        showBanner(t().loginPromptSub, 'warn');
+        return;
+      }
+      window.location.href = `home.html?cust=${encodeURIComponent(currentCustomer)}`;
     }
 
     function openMapPage(event) {
       if (event) event.preventDefault();
-      const target = currentCustomer
-        ? `map.html?cust=${encodeURIComponent(currentCustomer)}`
-        : 'map.html';
-      window.location.href = target;
+      if (!currentCustomer) {
+        showBanner(t().loginPromptSub, 'warn');
+        return;
+      }
+      window.location.href = `map.html?cust=${encodeURIComponent(currentCustomer)}`;
     }
 
     function markMachineSeen(id) {
@@ -1279,7 +1288,7 @@
       updateAuthUI();
       subscribeAllLamps();
       syncCustomerCloudList();
-      showBanner(tr.accCreatedAlert, 'ok');
+      goToHomeAfterAuth();
     }
 
     async function loginCustomer() {
@@ -1327,6 +1336,7 @@
       applyUrlAutoParams();
       updateAuthUI();
       subscribeAllLamps();
+      goToHomeAfterAuth();
     }
 
     function logoutCustomer() {
@@ -1344,6 +1354,8 @@
       const loggedIn = Boolean(currentCustomer);
       document.getElementById('loginCard').classList.toggle('hidden', loggedIn);
       document.getElementById('hubWorkspace').classList.toggle('hidden', !loggedIn);
+      document.getElementById('homeNavBtn').classList.toggle('hidden', !loggedIn);
+      document.getElementById('mapBtn').classList.toggle('hidden', !loggedIn);
       document.getElementById('logoutBtn').classList.toggle('hidden', !loggedIn);
       document.getElementById('rememberAccountChk').checked = rememberAccount;
       if (loggedIn) {
@@ -1668,7 +1680,7 @@
           </div>
 
           <div class="house-container" onclick="toggleLamp(${idx})">
-            <svg class="hud-svg" viewBox="0 0 500 400" xmlns="http://www.w3.org/2000/svg">
+            <svg class="hud-svg" viewBox="0 0 500 400" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">
               <defs>
                 <filter id="yellowGlow-${idx}" x="-20%" y="-20%" width="140%" height="140%">
                   <feGaussianBlur stdDeviation="12" result="blur" />
@@ -1843,7 +1855,7 @@
     }
 
     function connectMQTT() {
-      mqttClient = mqtt.connect('wss://broker.hivemq.com:8884/mqtt', {
+      mqttClient = mqtt.connect('wss://[broker.hivemq.com:8884/mqtt](https://broker.hivemq.com:8884/mqtt)', {
         clientId: 'dtl_hub_' + Math.random().toString(16).substr(2, 8),
         clean: true,
         reconnectPeriod: 3000
@@ -2006,7 +2018,7 @@
         }
         navigator.geolocation.getCurrentPosition(async (pos) => {
           try {
-            const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.coords.latitude}&longitude=${pos.coords.longitude}&current_weather=true`);
+            const r = await fetch(`[https://api.open-meteo.com/v1/forecast?latitude=$](https://api.open-meteo.com/v1/forecast?latitude=$){pos.coords.latitude}&longitude=${pos.coords.longitude}&current_weather=true`);
             const j = await r.json();
             if (j && j.current_weather && typeof j.current_weather.temperature === 'number') {
               currentWeatherText = `${j.current_weather.temperature}°C`;
